@@ -1,0 +1,28 @@
+{
+  "jobId": "documentale",
+  "jobName": "Cartelle condivise del file server",
+  "orgId": "auxilia-sistemi",
+  "serverId": "SRV01",
+  "sources": [
+    "D:\\Dati",
+    "D:\\Documenti"
+  ],
+  "excludes": [
+    "**/~$*",
+    "**/*.tmp",
+    "**/Thumbs.db"
+  ],
+  "destination": {
+    "host": "192.168.1.100",
+    "port": 445,
+    "share": "Backup",
+    "path": "SRV01/Documentale",
+    "user": "sentinel_backup",
+    "domain": "",
+    "passwordEnc": "INCOLLA-QUI-L-OUTPUT-DI-protect-password"
+  },
+  "mode": "copy",
+  "rpoHours": 24,
+  "transfers": 4,
+  "bwLimitKiB": 0
+}

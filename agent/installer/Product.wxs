@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Auxilia Sentinel Backup Agent - installer MSI (WiX Toolset v4).
+  Build (vedi .github/workflows/build-windows-agent.yml):
+    wix build installer/Product.wxs -ext WixToolset.UI.wixext
+      -d PublishDir=<publish agent>  -d ManagerDir=<publish manager>  -d RclonePath=<rclone.exe>
+  Installazione grafica standard; silenziosa con /qn. La registrazione (token) avviene
+  nell'app "Auxilia Sentinel Backup Agent Manager" (menu Start) oppure da riga di comando
+  con il verbo "enroll" dell'agent (server e token). Vedi INSTALL.md.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <Package Name="Auxilia Sentinel Backup Agent"
+           Manufacturer="Auxilia Sistemi"
+           Version="0.2.0"
+           UpgradeCode="6a347ae7-69de-4bd8-a644-4707305b3228"
+           Scope="perMachine"
+           Compressed="yes">
+
+    <MajorUpgrade DowngradeErrorMessage="E' gia' installata una versione piu' recente di Auxilia Sentinel Backup Agent." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon" SourceFile="$(var.PublishDir)\AuxiliaSentinelBackupAgent.exe" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPHELPLINK" Value="https://sentinel.auxiliasistemi.it" />
+
+    <!-- Interfaccia grafica di installazione -->
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="AGENTFOLDER" />
+    <WixVariable Id="WixUIInfoIco" Value="$(var.PublishDir)\AuxiliaSentinelBackupAgent.exe" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="VENDORFOLDER" Name="Auxilia Sentinel">
+        <Directory Id="AGENTFOLDER" Name="Backup Agent" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AppShortcutFolder" Name="Auxilia Sentinel" />
+    </StandardDirectory>
+
+    <ComponentGroup Id="AgentFiles" Directory="AGENTFOLDER">
+      <!-- Servizio Windows -->
+      <Component Id="cmpAgentExe" Guid="*">
+        <File Id="filAgentExe" Source="$(var.PublishDir)\AuxiliaSentinelBackupAgent.exe" KeyPath="yes" />
+        <ServiceInstall Id="svcInstall"
+                        Name="AuxiliaSentinelBackupAgent"
+                        DisplayName="Auxilia Sentinel Backup Agent"
+                        Description="Esegue i backup SMB con Rclone e comunica gli esiti ad Auxilia Sentinel."
+                        Type="ownProcess" Start="auto" ErrorControl="normal" Account="LocalSystem">
+          <!-- Riavvio automatico del servizio in caso di arresto anomalo -->
+          <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart"
+                              ThirdFailureActionType="restart" RestartServiceDelayInSeconds="30" ResetPeriodInDays="1" />
+        </ServiceInstall>
+        <ServiceControl Id="svcControl" Name="AuxiliaSentinelBackupAgent"
+                        Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+      </Component>
+
+      <!-- Motore di backup -->
+      <Component Id="cmpRclone" Guid="*">
+        <File Id="filRclone" Source="$(var.RclonePath)" Name="rclone.exe" KeyPath="yes" />
+      </Component>
+
+      <!-- App grafica di registrazione/diagnostica -->
+      <Component Id="cmpManager" Guid="*">
+        <File Id="filManagerExe" Source="$(var.ManagerDir)\AuxiliaSentinelBackupAgent.Manager.exe" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- Collegamento nel menu Start -->
+    <Component Id="cmpManagerShortcut" Directory="AppShortcutFolder" Guid="*">
+      <Shortcut Id="scManager"
+                Name="Auxilia Sentinel Backup Agent Manager"
+                Description="Registrazione e diagnostica dell'agent di backup"
+                Target="[AGENTFOLDER]AuxiliaSentinelBackupAgent.Manager.exe"
+                WorkingDirectory="AGENTFOLDER" />
+      <RemoveFolder Id="rmAppShortcutFolder" On="uninstall" />
+      <RegistryValue Root="HKLM" Key="Software\Auxilia Sistemi\Backup Agent" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Feature Id="Main" Title="Backup Agent" Level="1">
+      <ComponentGroupRef Id="AgentFiles" />
+      <ComponentRef Id="cmpManagerShortcut" />
+    </Feature>
+  </Package>
+</Wix>

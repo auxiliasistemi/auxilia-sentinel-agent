@@ -1,0 +1,30 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuxiliaSentinel.BackupAgent", "AuxiliaSentinel.BackupAgent.csproj", "{A3C68DE2-6FAE-45A2-A76B-22F043B75311}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuxiliaSentinel.BackupAgent.Manager", "manager\AuxiliaSentinel.BackupAgent.Manager.csproj", "{AC26CF4F-B2B2-4E33-92EB-5C5269275A85}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuxiliaSentinel.BackupAgent.Tests", "tests\AuxiliaSentinel.BackupAgent.Tests.csproj", "{CF99963D-4E1A-4FC8-8A6A-CB1EC53CFE24}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A3C68DE2-6FAE-45A2-A76B-22F043B75311}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A3C68DE2-6FAE-45A2-A76B-22F043B75311}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A3C68DE2-6FAE-45A2-A76B-22F043B75311}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A3C68DE2-6FAE-45A2-A76B-22F043B75311}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AC26CF4F-B2B2-4E33-92EB-5C5269275A85}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AC26CF4F-B2B2-4E33-92EB-5C5269275A85}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AC26CF4F-B2B2-4E33-92EB-5C5269275A85}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AC26CF4F-B2B2-4E33-92EB-5C5269275A85}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CF99963D-4E1A-4FC8-8A6A-CB1EC53CFE24}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CF99963D-4E1A-4FC8-8A6A-CB1EC53CFE24}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CF99963D-4E1A-4FC8-8A6A-CB1EC53CFE24}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CF99963D-4E1A-4FC8-8A6A-CB1EC53CFE24}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
