@@ -1,5 +1,14 @@
 # Changelog — Auxilia Sentinel Backup Agent
 
+## 0.3.0
+- **Configurazione centralizzata dalla console**: l'agent scarica i job gestiti da
+  `/v1/agent/backup/config` sul canale mTLS, scrive i job in locale con la **password SMB
+  protetta DPAPI** (mai in chiaro a riposo) ed esegue quelli dovuti secondo la pianificazione.
+- **Pianificatore** integrato nel servizio: `daily` (orario), `every_hours` (ogni N ore),
+  `manual` (nessuna esecuzione automatica). Stato per-job in `jobs/_schedule-state.json`.
+- Nuovo comando CLI `sync` per forzare la sincronizzazione della configurazione in collaudo.
+
+
 ## 0.2.0
 - Installer **MSI grafico** (WiX v4) con interfaccia di installazione standard.
 - App **Auxilia Sentinel Backup Agent Manager** (menu Start): registrazione guidata

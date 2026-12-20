@@ -24,6 +24,11 @@ public static class Cli
                 return await BackupRunner.RunAsync(Require(opt, "job"), full);
             }
 
+            case "sync":
+                await ConfigSync.SyncAndRunAsync();
+                Console.WriteLine("Sincronizzazione della configurazione completata.");
+                return 0;
+
             case "heartbeat":
             {
                 var srv = ServerConfig.Load();

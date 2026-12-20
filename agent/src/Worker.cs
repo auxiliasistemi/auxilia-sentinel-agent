@@ -24,6 +24,9 @@ public sealed class Worker : BackgroundService
                 var (ok, cmd) = await client.HeartbeatAsync(Inventory.OsDescription(), AgentInfo.Version);
                 if (ok) Log.Info("Heartbeat inviato." + (cmd != null ? $" Comando ricevuto: {cmd}" : ""));
                 else Log.Warn("Heartbeat non riuscito.");
+
+                // Scarica la configurazione dei backup gestiti dalla console ed esegue quelli dovuti.
+                await ConfigSync.SyncAndRunAsync();
             }
             catch (FileNotFoundException)
             {

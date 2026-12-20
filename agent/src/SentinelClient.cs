@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
 
 namespace AuxiliaSentinel.BackupAgent;
 
@@ -38,6 +39,15 @@ public sealed class SentinelClient : IDisposable
             return (true, cmd);
         }
         catch { return (true, null); }
+    }
+
+    public async Task<JsonElement> GetBackupConfigAsync()
+    {
+        var resp = await _http.GetAsync($"{_srv.AgentUrl}/v1/agent/backup/config");
+        resp.EnsureSuccessStatusCode();
+        var text = await resp.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(text);
+        return doc.RootElement.Clone();
     }
 
     public async Task SendReportAsync(object report)
