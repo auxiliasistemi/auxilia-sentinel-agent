@@ -1,5 +1,12 @@
 # Changelog — Auxilia Sentinel Backup Agent
 
+## 0.4.0
+- **Esecuzione manuale immediata ("Esegui ora")**: l'agent rileva la richiesta nella configurazione
+  (campo `runNow`), esegue subito il job ignorando la pianificazione e conferma con `run-ack`.
+  La pianificazione resta invariata. Protezione anti-doppia-esecuzione con stato locale
+  (`jobs/_runnow-state.json`).
+
+
 ## 0.3.0
 - **Configurazione centralizzata dalla console**: l'agent scarica i job gestiti da
   `/v1/agent/backup/config` sul canale mTLS, scrive i job in locale con la **password SMB

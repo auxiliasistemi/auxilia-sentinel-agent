@@ -50,6 +50,13 @@ public sealed class SentinelClient : IDisposable
         return doc.RootElement.Clone();
     }
 
+    public async Task RunAckAsync(string jobId, string runRequestId)
+    {
+        var resp = await _http.PostAsJsonAsync($"{_srv.AgentUrl}/v1/agent/backup/run-ack",
+            new { jobId, runRequestId });
+        resp.EnsureSuccessStatusCode();
+    }
+
     public async Task SendReportAsync(object report)
     {
         var resp = await _http.PostAsJsonAsync($"{_srv.AgentUrl}/v1/agent/reports", new { reports = new[] { report } });

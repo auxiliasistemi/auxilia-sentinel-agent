@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -12,19 +13,20 @@ namespace AuxiliaSentinel.BackupAgent;
 public static class ConfigSync
 {
     private static string StateFile => Path.Combine(AgentPaths.Jobs, "_schedule-state.json");
+    private static string RunNowFile => Path.Combine(AgentPaths.Jobs, "_runnow-state.json");
 
     public static async Task SyncAndRunAsync()
     {
         AgentPaths.EnsureAll();
         var srv = ServerConfig.Load();
-        JsonElement root;
-        using (var client = new SentinelClient(srv))
-            root = await client.GetBackupConfigAsync();
+        using var client = new SentinelClient(srv);
+        var root = await client.GetBackupConfigAsync();
 
         if (!root.TryGetProperty("jobs", out var jobsEl) || jobsEl.ValueKind != JsonValueKind.Array) return;
 
-        var state = LoadState();
-        var now = DateTime.Now;   // ora locale del server Windows
+        var state = LoadState(StateFile);
+        var handled = LoadState(RunNowFile);   // richieste "esegui ora" già prese in carico
+        var now = DateTime.Now;                // ora locale del server Windows
 
         foreach (var je in jobsEl.EnumerateArray())
         {
@@ -32,6 +34,25 @@ public static class ConfigSync
             if (string.IsNullOrWhiteSpace(jobId)) continue;
             var jobPath = WriteLocalJob(je);
 
+            // 1) Esecuzione immediata richiesta dalla console: ignora la pianificazione.
+            var runNow = GetStr(je, "runNow");
+            if (!string.IsNullOrWhiteSpace(runNow))
+            {
+                if (!handled.ContainsKey(runNow!))
+                {
+                    handled[runNow!] = now.ToUniversalTime().ToString("o");
+                    SaveState(RunNowFile, handled);   // segna PRIMA di eseguire, così non parte due volte
+                    Log.Info($"Esecuzione manuale richiesta: avvio del job {jobId}.");
+                    try { await BackupRunner.RunAsync(jobPath, full: false); }
+                    catch (Exception ex) { Log.Error($"Esecuzione manuale job {jobId}: {ex.Message}"); }
+                }
+                // Conferma al server (azzera la richiesta e riarma il pulsante), anche se già eseguito.
+                try { await client.RunAckAsync(jobId!, runNow!); }
+                catch (Exception ex) { Log.Warn($"Conferma esecuzione job {jobId}: {ex.Message}"); }
+                continue;   // in questo ciclo non valutare anche la pianificazione
+            }
+
+            // 2) Pianificazione ordinaria.
             var sched = je.TryGetProperty("schedule", out var s) ? s : default;
             if (IsDue(jobId!, sched, state, now))
             {
@@ -39,9 +60,20 @@ public static class ConfigSync
                 try { await BackupRunner.RunAsync(jobPath, full: false); }
                 catch (Exception ex) { Log.Error($"Esecuzione job {jobId}: {ex.Message}"); }
                 state[jobId!] = now.ToUniversalTime().ToString("o");
-                SaveState(state);
+                SaveState(StateFile, state);
             }
         }
+
+        PruneHandled(handled);
+    }
+
+    /// <summary>Evita che il file delle richieste gestite cresca all'infinito.</summary>
+    private static void PruneHandled(Dictionary<string, string> handled)
+    {
+        if (handled.Count <= 200) return;
+        var keep = handled.OrderByDescending(kv => kv.Value).Take(100)
+                          .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
+        SaveState(RunNowFile, keep);
     }
 
     private static string WriteLocalJob(JsonElement je)
@@ -124,20 +156,21 @@ public static class ConfigSync
         return list;
     }
 
-    private static Dictionary<string, string> LoadState()
+    private static Dictionary<string, string> LoadState(string file)
     {
         try
         {
-            if (File.Exists(StateFile))
-                return JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(StateFile))
-                       ?? new(StringComparer.OrdinalIgnoreCase);
+            if (File.Exists(file))
+                return new Dictionary<string, string>(
+                    JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file)) ?? new(),
+                    StringComparer.OrdinalIgnoreCase);
         }
         catch { }
         return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     }
 
-    private static void SaveState(Dictionary<string, string> s)
+    private static void SaveState(string file, Dictionary<string, string> s)
     {
-        try { File.WriteAllText(StateFile, JsonSerializer.Serialize(s)); } catch { }
+        try { File.WriteAllText(file, JsonSerializer.Serialize(s)); } catch { }
     }
 }
