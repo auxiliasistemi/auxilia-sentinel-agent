@@ -1,5 +1,12 @@
 # Changelog — Auxilia Sentinel Backup Agent
 
+## 0.4.1
+- **Correzione "Esegui ora"**: lo sblocco della richiesta ora avviene tramite il report del backup
+  (il `runRequestId` viaggia nel report "in esecuzione" e finale), quindi lo stato in console si
+  riarma da solo senza bisogno di riavviare il servizio. Rimossi lo stato locale e la chiamata di
+  conferma separata, meno fragili.
+
+
 ## 0.4.0
 - **Esecuzione manuale immediata ("Esegui ora")**: l'agent rileva la richiesta nella configurazione
   (campo `runNow`), esegue subito il job ignorando la pianificazione e conferma con `run-ack`.

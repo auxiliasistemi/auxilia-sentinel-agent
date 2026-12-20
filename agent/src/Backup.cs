@@ -225,7 +225,7 @@ public static class RcloneEngine
 /// <summary>Esegue un job (incrementale o completo) e invia a Sentinel i report di avvio ed esito.</summary>
 public static class BackupRunner
 {
-    public static async Task<int> RunAsync(string jobPath, bool full)
+    public static async Task<int> RunAsync(string jobPath, bool full, string? runRequestId = null)
     {
         AgentPaths.EnsureAll();
         var job = JobConfig.Load(jobPath);
@@ -236,7 +236,10 @@ public static class BackupRunner
         Log.Info($"Backup {kind} avviato: job={job.JobId} run={runId}");
 
         // 1) Report "in esecuzione": rende visibile lo stato su Sentinel mentre il backup gira.
-        await TrySend(BaseReport(job, runId, started, isFull, "running", 0, 0, 0, "Backup in esecuzione."), reliable: false);
+        //    Se è un'esecuzione manuale, il runRequestId azzera la richiesta "Esegui ora" sul server.
+        var running = BaseReport(job, runId, started, isFull, "running", 0, 0, 0, "Backup in esecuzione.");
+        if (!string.IsNullOrWhiteSpace(runRequestId)) running["runRequestId"] = runRequestId!;
+        await TrySend(running, reliable: false);
 
         // 2) Esecuzione.
         RcloneResult res;
@@ -257,6 +260,7 @@ public static class BackupRunner
         report["durationSeconds"] = (int)(ended - started).TotalSeconds;
         report["repositoryAvailable"] = res.ExitCode != 2;
         report["repositoryStatus"] = res.ExitCode == 2 ? "destinazione non raggiungibile" : "ok";
+        if (!string.IsNullOrWhiteSpace(runRequestId)) report["runRequestId"] = runRequestId!;
 
         // 3) Report finale: scritto in locale e inviato a Sentinel (se fallito, il server apre segnalazione + ticket).
         var local = Path.Combine(AgentPaths.Logs, $"report-{started:yyyyMMddTHHmmssZ}-{job.JobId}.json");

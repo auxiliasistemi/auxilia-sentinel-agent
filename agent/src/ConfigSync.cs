@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -13,7 +12,6 @@ namespace AuxiliaSentinel.BackupAgent;
 public static class ConfigSync
 {
     private static string StateFile => Path.Combine(AgentPaths.Jobs, "_schedule-state.json");
-    private static string RunNowFile => Path.Combine(AgentPaths.Jobs, "_runnow-state.json");
 
     public static async Task SyncAndRunAsync()
     {
@@ -25,7 +23,6 @@ public static class ConfigSync
         if (!root.TryGetProperty("jobs", out var jobsEl) || jobsEl.ValueKind != JsonValueKind.Array) return;
 
         var state = LoadState(StateFile);
-        var handled = LoadState(RunNowFile);   // richieste "esegui ora" già prese in carico
         var now = DateTime.Now;                // ora locale del server Windows
 
         foreach (var je in jobsEl.EnumerateArray())
@@ -34,21 +31,15 @@ public static class ConfigSync
             if (string.IsNullOrWhiteSpace(jobId)) continue;
             var jobPath = WriteLocalJob(je);
 
-            // 1) Esecuzione immediata richiesta dalla console: ignora la pianificazione.
+            // 1) Esecuzione immediata richiesta dalla console ("Esegui ora"): ignora la pianificazione.
+            //    Il requestId viaggia nel report del backup: appena il backup parte, il server azzera la
+            //    richiesta, quindi al ciclo successivo non risulta più e non viene rieseguito.
             var runNow = GetStr(je, "runNow");
             if (!string.IsNullOrWhiteSpace(runNow))
             {
-                if (!handled.ContainsKey(runNow!))
-                {
-                    handled[runNow!] = now.ToUniversalTime().ToString("o");
-                    SaveState(RunNowFile, handled);   // segna PRIMA di eseguire, così non parte due volte
-                    Log.Info($"Esecuzione manuale richiesta: avvio del job {jobId}.");
-                    try { await BackupRunner.RunAsync(jobPath, full: false); }
-                    catch (Exception ex) { Log.Error($"Esecuzione manuale job {jobId}: {ex.Message}"); }
-                }
-                // Conferma al server (azzera la richiesta e riarma il pulsante), anche se già eseguito.
-                try { await client.RunAckAsync(jobId!, runNow!); }
-                catch (Exception ex) { Log.Warn($"Conferma esecuzione job {jobId}: {ex.Message}"); }
+                Log.Info($"Esecuzione manuale richiesta: avvio del job {jobId}.");
+                try { await BackupRunner.RunAsync(jobPath, full: false, runRequestId: runNow); }
+                catch (Exception ex) { Log.Error($"Esecuzione manuale job {jobId}: {ex.Message}"); }
                 continue;   // in questo ciclo non valutare anche la pianificazione
             }
 
@@ -63,17 +54,6 @@ public static class ConfigSync
                 SaveState(StateFile, state);
             }
         }
-
-        PruneHandled(handled);
-    }
-
-    /// <summary>Evita che il file delle richieste gestite cresca all'infinito.</summary>
-    private static void PruneHandled(Dictionary<string, string> handled)
-    {
-        if (handled.Count <= 200) return;
-        var keep = handled.OrderByDescending(kv => kv.Value).Take(100)
-                          .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
-        SaveState(RunNowFile, keep);
     }
 
     private static string WriteLocalJob(JsonElement je)
