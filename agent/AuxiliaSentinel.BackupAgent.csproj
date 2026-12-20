@@ -7,7 +7,7 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>AuxiliaSentinel.BackupAgent</RootNamespace>
     <AssemblyName>AuxiliaSentinelBackupAgent</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>0.4.0</Version>
     <Company>Auxilia Sistemi</Company>
     <Product>Auxilia Sentinel Backup Agent</Product>
   </PropertyGroup>

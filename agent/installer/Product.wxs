@@ -14,7 +14,7 @@
 
   <Package Name="Auxilia Sentinel Backup Agent"
            Manufacturer="Auxilia Sistemi"
-           Version="0.2.0"
+           Version="0.4.0"
            UpgradeCode="6a347ae7-69de-4bd8-a644-4707305b3228"
            Scope="perMachine"
            Compressed="yes">
