@@ -1,0 +1,103 @@
+name: Build Windows Backup Agent
+
+# Compila l'Auxilia Sentinel Backup Agent su runner Windows e produce un installer MSI reale
+# (self-contained: include il runtime .NET e rclone verificato via SHA256).
+# Artifact scaricabili ad ogni build; Release GitHub quando viene creato un tag "v*".
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'agent/**'
+      - '.github/workflows/build-windows-agent.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # per pubblicare la Release sui tag
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: agent
+    env:
+      RCLONE_VERSION: '1.70.3'
+      RCLONE_SHA256: '7d69057e69385f6514a9684c7eaa424d972096b130284bb34dd967c4ed4f9dad'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore AuxiliaSentinel.BackupAgent.sln
+
+      - name: Build
+        run: dotnet build AuxiliaSentinel.BackupAgent.sln -c Release --no-restore
+
+      - name: Test
+        run: dotnet test AuxiliaSentinel.BackupAgent.sln -c Release --no-build --verbosity normal
+
+      - name: Publish agent (self-contained, singolo file)
+        run: >
+          dotnet publish AuxiliaSentinel.BackupAgent.csproj -c Release -r win-x64
+          --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -o out/agent
+
+      - name: Publish manager (self-contained, singolo file)
+        run: >
+          dotnet publish manager/AuxiliaSentinel.BackupAgent.Manager.csproj -c Release -r win-x64
+          --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -o out/manager
+
+      - name: Scarica e verifica rclone
+        run: |
+          $url = "https://github.com/rclone/rclone/releases/download/v$($env:RCLONE_VERSION)/rclone-v$($env:RCLONE_VERSION)-windows-amd64.zip"
+          Invoke-WebRequest -Uri $url -OutFile rclone.zip
+          $h = (Get-FileHash rclone.zip -Algorithm SHA256).Hash.ToLower()
+          if ($h -ne $env:RCLONE_SHA256) { throw "SHA256 di rclone non corrispondente. Atteso $($env:RCLONE_SHA256), ottenuto $h" }
+          Expand-Archive -Path rclone.zip -DestinationPath rclone-dl -Force
+          $rc = (Get-ChildItem -Path rclone-dl -Recurse -Filter rclone.exe | Select-Object -First 1).FullName
+          Copy-Item $rc out/rclone.exe
+
+      - name: Installa WiX Toolset v4
+        run: |
+          dotnet tool install --global wix --version 4.*
+          wix extension add -g WixToolset.UI.wixext
+          wix extension add -g WixToolset.Util.wixext
+
+      - name: Costruisci MSI
+        run: >
+          wix build installer/Product.wxs
+          -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext
+          -d PublishDir="$PWD/out/agent"
+          -d ManagerDir="$PWD/out/manager"
+          -d RclonePath="$PWD/out/rclone.exe"
+          -o "out/AuxiliaSentinel-BackupAgent-x64.msi"
+
+      - name: Checksum SHA256
+        run: |
+          Get-FileHash out/AuxiliaSentinel-BackupAgent-x64.msi -Algorithm SHA256 |
+            Select-Object Hash, Path | Format-List | Tee-Object -FilePath out/SHA256.txt
+
+      - name: Pubblica artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AuxiliaSentinel-BackupAgent
+          path: |
+            agent/out/AuxiliaSentinel-BackupAgent-x64.msi
+            agent/out/SHA256.txt
+
+      - name: Pubblica Release (sui tag v*)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            agent/out/AuxiliaSentinel-BackupAgent-x64.msi
+            agent/out/SHA256.txt
+          generate_release_notes: true
