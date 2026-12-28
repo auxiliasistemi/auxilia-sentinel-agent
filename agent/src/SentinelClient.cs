@@ -66,5 +66,24 @@ public sealed class SentinelClient : IDisposable
         Log.Info($"Report inviato a Sentinel: {text}");
     }
 
+    /// <summary>Configurazione dei moduli di sicurezza abilitati per questo endpoint (§2).</summary>
+    public async Task<SecurityConfig> GetSecurityConfigAsync()
+    {
+        var resp = await _http.GetAsync($"{_srv.AgentUrl}/v1/agent/security/config");
+        resp.EnsureSuccessStatusCode();
+        var text = await resp.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(text);
+        return SecurityConfig.Parse(doc.RootElement);
+    }
+
+    /// <summary>Invia stato protezione, minacce ed eventi al Security Center.</summary>
+    public async Task SendSecurityAsync(object payload)
+    {
+        var resp = await _http.PostAsJsonAsync($"{_srv.AgentUrl}/v1/agent/security/report", payload);
+        var text = await resp.Content.ReadAsStringAsync();
+        if (!resp.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Invio sicurezza fallito ({(int)resp.StatusCode}): {text}");
+    }
+
     public void Dispose() => _http.Dispose();
 }

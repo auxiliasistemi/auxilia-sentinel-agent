@@ -1,27 +1,22 @@
 # Changelog — Auxilia Sentinel Backup Agent
 
-## 0.4.1
-- **Correzione "Esegui ora"**: lo sblocco della richiesta ora avviene tramite il report del backup
-  (il `runRequestId` viaggia nel report "in esecuzione" e finale), quindi lo stato in console si
-  riarma da solo senza bisogno di riavviare il servizio. Rimossi lo stato locale e la chiamata di
-  conferma separata, meno fragili.
-
-
-## 0.4.0
-- **Esecuzione manuale immediata ("Esegui ora")**: l'agent rileva la richiesta nella configurazione
-  (campo `runNow`), esegue subito il job ignorando la pianificazione e conferma con `run-ack`.
-  La pianificazione resta invariata. Protezione anti-doppia-esecuzione con stato locale
-  (`jobs/_runnow-state.json`).
-
-
-## 0.3.0
-- **Configurazione centralizzata dalla console**: l'agent scarica i job gestiti da
-  `/v1/agent/backup/config` sul canale mTLS, scrive i job in locale con la **password SMB
-  protetta DPAPI** (mai in chiaro a riposo) ed esegue quelli dovuti secondo la pianificazione.
-- **Pianificatore** integrato nel servizio: `daily` (orario), `every_hours` (ogni N ore),
-  `manual` (nessuna esecuzione automatica). Stato per-job in `jobs/_schedule-state.json`.
-- Nuovo comando CLI `sync` per forzare la sincronizzazione della configurazione in collaudo.
-
+## 0.5.0 — Security Center (Fase 1b)
+- **Architettura modulare**: l'agent legge dal server i moduli abilitati per il singolo endpoint
+  (`/v1/agent/security/config`). Il modulo **Backup** resta invariato; nessuna configurazione di
+  backup, segreto o pianificazione viene toccata dall'aggiornamento (compatibilità con 0.4.x).
+- **Modulo Antivirus**: monitoraggio nativo di **Microsoft Defender** (`Get-MpComputerStatus`,
+  `Get-MpThreat`/`Get-MpThreatDetection`): presenza, servizio, protezione in tempo reale, versione
+  motore e definizioni, ultime scansioni, minacce con stato (rilevata/attiva/in quarantena/
+  neutralizzata/rimozione fallita) e categoria dedotta dal nome originale Defender.
+- **Rilevazione antivirus di terze parti** via Windows Security Center (`root/SecurityCenter2`):
+  presenza e nome del prodotto. Dove lo stato non è determinabile con certezza si segnala
+  "stato non verificabile" — mai "non protetto" (onestà sul dato).
+- Invio periodico (ogni 15 min) a `/v1/agent/security/report`. Il modulo sicurezza è **isolato**:
+  un suo errore non ferma backup né heartbeat.
+- Nuovo verbo di collaudo `security [--dry]` per verificare la raccolta su una macchina reale.
+- Unit test dei parser Defender/Security Center eseguiti dalla pipeline. Build/MSI reali via GitHub
+  Actions (nessun compilatore richiesto in locale).
+- Lato server (2.11.0): Security Center, ticket intelligenti, dashboard e sezione sicurezza nei report.
 
 ## 0.2.0
 - Installer **MSI grafico** (WiX v4) con interfaccia di installazione standard.

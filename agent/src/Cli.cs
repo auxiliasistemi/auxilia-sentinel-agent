@@ -49,6 +49,20 @@ public static class Cli
                 return 0;
             }
 
+            case "security":
+            {
+                // Collaudo: raccoglie e mostra lo stato di sicurezza (non invia se --dry).
+                var srv = ServerConfig.Load();
+                using var c = new SentinelClient(srv);
+                var cfg = await c.GetSecurityConfigAsync();
+                var payload = SecurityCollector.Collect(cfg);
+                if (payload is null) { Console.WriteLine("Nessun modulo di sicurezza attivo o nulla da inviare."); return 0; }
+                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(payload,
+                    new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+                if (!opt.ContainsKey("dry")) { await c.SendSecurityAsync(payload); Console.WriteLine("Inviato al Security Center."); }
+                return 0;
+            }
+
             case "status":
             {
                 var id = AgentIdentity.LoadOrCreate();
@@ -68,6 +82,7 @@ public static class Cli
                 Console.WriteLine("  enroll --server <url> --token <token>");
                 Console.WriteLine("  backup --job <percorso.json>");
                 Console.WriteLine("  heartbeat");
+                Console.WriteLine("  security [--dry]");
                 Console.WriteLine("  protect-password");
                 Console.WriteLine("  status");
                 return 1;

@@ -9,6 +9,8 @@ namespace AuxiliaSentinel.BackupAgent;
 public sealed class Worker : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan SecurityInterval = TimeSpan.FromMinutes(15);
+    private DateTime _lastSecurity = DateTime.MinValue;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -27,6 +29,14 @@ public sealed class Worker : BackgroundService
 
                 // Scarica la configurazione dei backup gestiti dalla console ed esegue quelli dovuti.
                 await ConfigSync.SyncAndRunAsync();
+
+                // Security Center: raccolta periodica dei moduli di sicurezza abilitati (§2, §5-§11).
+                // Isolata: un errore del modulo sicurezza non deve fermare backup/heartbeat (§1403).
+                if (DateTime.UtcNow - _lastSecurity >= SecurityInterval)
+                {
+                    try { await CollectSecurityAsync(client); _lastSecurity = DateTime.UtcNow; }
+                    catch (Exception ex) { Log.Warn($"Modulo sicurezza: {ex.Message}"); }
+                }
             }
             catch (FileNotFoundException)
             {
@@ -41,5 +51,14 @@ public sealed class Worker : BackgroundService
         }
 
         Log.Info("Servizio in arresto.");
+    }
+
+    private static async Task CollectSecurityAsync(SentinelClient client)
+    {
+        var cfg = await client.GetSecurityConfigAsync();
+        var payload = SecurityCollector.Collect(cfg);
+        if (payload is null) return;   // nessun modulo attivo o nulla da inviare
+        await client.SendSecurityAsync(payload);
+        Log.Info("Stato di sicurezza inviato al Security Center.");
     }
 }
