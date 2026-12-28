@@ -55,7 +55,7 @@ public static class Cli
                 var srv = ServerConfig.Load();
                 using var c = new SentinelClient(srv);
                 var cfg = await c.GetSecurityConfigAsync();
-                var payload = SecurityCollector.Collect(cfg);
+                var payload = SecurityCollector.Collect(cfg, new RansomwareMonitor());
                 if (payload is null) { Console.WriteLine("Nessun modulo di sicurezza attivo o nulla da inviare."); return 0; }
                 Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(payload,
                     new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));

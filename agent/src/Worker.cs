@@ -11,6 +11,7 @@ public sealed class Worker : BackgroundService
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan SecurityInterval = TimeSpan.FromMinutes(15);
     private DateTime _lastSecurity = DateTime.MinValue;
+    private readonly RansomwareMonitor _ransomware = new();   // stato snapshot tra un ciclo e l'altro
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -53,10 +54,10 @@ public sealed class Worker : BackgroundService
         Log.Info("Servizio in arresto.");
     }
 
-    private static async Task CollectSecurityAsync(SentinelClient client)
+    private async Task CollectSecurityAsync(SentinelClient client)
     {
         var cfg = await client.GetSecurityConfigAsync();
-        var payload = SecurityCollector.Collect(cfg);
+        var payload = SecurityCollector.Collect(cfg, _ransomware);
         if (payload is null) return;   // nessun modulo attivo o nulla da inviare
         await client.SendSecurityAsync(payload);
         Log.Info("Stato di sicurezza inviato al Security Center.");

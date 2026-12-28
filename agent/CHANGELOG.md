@@ -1,5 +1,21 @@
 # Changelog — Auxilia Sentinel Backup Agent
 
+## 0.6.0 — Monitoraggio ransomware (Fase 3)
+- **Modulo Ransomware** (abilitabile per endpoint): rilevazione comportamentale a cadenza (ogni ciclo
+  di sicurezza), senza hashing continuo di tutti i file (§901). Confronta uno snapshot dei metadati
+  (nome/estensione/dimensione/data) delle cartelle sorvegliate con quello precedente e segnala:
+  modifiche/cancellazioni massive, comparsa di molte estensioni sospette (lista ransomware nota +
+  euristica), e alterazione/cancellazione dei **file sentinella**.
+- **File sentinella** (§20): creati solo se l'amministratore abilita l'opzione; contenuto innocuo,
+  nessun dato personale. Una loro modifica è un segnale forte.
+- Cartelle sorvegliate: quelle configurate dal server o, in mancanza, le **sorgenti di backup** già
+  note all'agent (sola lettura, nessuna azione sui file dell'utente).
+- I segnali vengono inviati come eventi `ransom_*`; è **il server a correlarli** e a decidere se aprire
+  un incidente (un singolo episodio non è ransomware, §618). In questa fase **solo segnalazione**:
+  nessun blocco automatico dei backup.
+- Unit test della logica (confronto snapshot, euristica estensioni, sentinella) eseguiti dalla CI.
+- Lato server (2.12.0): correlazione, incidenti critici, stato ransomware nel Security Center e §41 dei report.
+
 ## 0.5.0 — Security Center (Fase 1b)
 - **Architettura modulare**: l'agent legge dal server i moduli abilitati per il singolo endpoint
   (`/v1/agent/security/config`). Il modulo **Backup** resta invariato; nessuna configurazione di

@@ -13,6 +13,33 @@ public static class ConfigSync
 {
     private static string StateFile => Path.Combine(AgentPaths.Jobs, "_schedule-state.json");
 
+    /// <summary>Cartelle sorgente dei backup configurati su questo endpoint: usate come default dal
+    /// modulo ransomware per sorvegliare (in sola lettura) i dati che proteggiamo.</summary>
+    public static List<string> KnownBackupSources()
+    {
+        var sources = new List<string>();
+        try
+        {
+            if (!Directory.Exists(AgentPaths.Jobs)) return sources;
+            foreach (var f in Directory.EnumerateFiles(AgentPaths.Jobs, "*.json"))
+            {
+                if (Path.GetFileName(f).StartsWith("_")) continue;
+                try
+                {
+                    using var doc = JsonDocument.Parse(File.ReadAllText(f));
+                    if ((doc.RootElement.TryGetProperty("Sources", out var s) ||
+                         doc.RootElement.TryGetProperty("sources", out s)) && s.ValueKind == JsonValueKind.Array)
+                        foreach (var x in s.EnumerateArray())
+                            if (x.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(x.GetString()))
+                                sources.Add(x.GetString()!);
+                }
+                catch { /* job illeggibile: ignora */ }
+            }
+        }
+        catch { /* nessun job */ }
+        return sources.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     public static async Task SyncAndRunAsync()
     {
         AgentPaths.EnsureAll();

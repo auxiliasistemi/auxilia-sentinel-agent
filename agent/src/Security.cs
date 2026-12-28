@@ -20,7 +20,11 @@ namespace AuxiliaSentinel.BackupAgent;
 public sealed class SecurityConfig
 {
     public Dictionary<string, bool> Modules { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    // Configurazione per-modulo conservata come testo JSON (indipendente dal JsonDocument d'origine).
+    private readonly Dictionary<string, string> _config = new(StringComparer.OrdinalIgnoreCase);
+
     public bool Enabled(string m) => Modules.TryGetValue(m, out var v) && v;
+    public string? ModuleConfigRaw(string m) => _config.TryGetValue(m, out var v) ? v : null;
 
     public static SecurityConfig Parse(JsonElement root)
     {
@@ -31,6 +35,13 @@ public sealed class SecurityConfig
             foreach (var p in mods.EnumerateObject())
                 cfg.Modules[p.Name] = p.Value.ValueKind == JsonValueKind.True
                     || (p.Value.ValueKind == JsonValueKind.String && bool.TryParse(p.Value.GetString(), out var b) && b);
+        }
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("config", out var conf)
+            && conf.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var p in conf.EnumerateObject())
+                if (p.Value.ValueKind == JsonValueKind.Object)
+                    cfg._config[p.Name] = p.Value.GetRawText();
         }
         return cfg;
     }
@@ -304,11 +315,15 @@ public static class SecurityCenterParser
 public static class SecurityCollector
 {
     /// <summary>Raccoglie i dati dei moduli abilitati. Restituisce null se non c'è nulla da inviare
-    /// o se l'ambiente non è Windows.</summary>
-    public static object? Collect(SecurityConfig cfg)
+    /// o se l'ambiente non è Windows. Il monitor ransomware, se passato, aggiunge i propri segnali.</summary>
+    public static object? Collect(SecurityConfig cfg, RansomwareMonitor? ransom = null)
     {
         if (!OperatingSystem.IsWindows()) return null;
-        if (!cfg.Enabled("antivirus")) return null;   // in questa versione è implementato solo l'antivirus
+
+        var ransomEvents = ransom?.Collect(cfg, ConfigSync.KnownBackupSources()) ?? new List<object>();
+        if (!cfg.Enabled("antivirus"))
+            return ransomEvents.Count == 0 ? null
+                : new { protection = (object?)null, threats = Array.Empty<object>(), events = ransomEvents.ToArray() };
 
         ProtectionInfo? protection = null;
         var threats = new List<ThreatInfo>();
@@ -355,12 +370,12 @@ public static class SecurityCollector
             }
         }
 
-        if (protection is null && threats.Count == 0) return null;
+        if (protection is null && threats.Count == 0 && ransomEvents.Count == 0) return null;
         return new
         {
             protection = protection?.ToPayload(),
             threats = threats.Select(t => t.ToPayload()).ToArray(),
-            events = Array.Empty<object>(),
+            events = ransomEvents.ToArray(),
         };
     }
 
